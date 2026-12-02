@@ -45,21 +45,28 @@ import java.io.File
 import kotlin.math.abs
 
 /** Krzyżak nawigacyjny: lewo/prawo przesuwa kursor, góra/dół przegląda historię. */
-class DPadView(context: Context, private val onDir: (Int) -> Unit) : View(context) {
+class DPadView(
+    context: Context,
+    fillColor: Int = 0xFF4E4D54.toInt(),
+    edgeColor: Int = 0xFF66656D.toInt(),
+    lineColor: Int = 0xFF0C0C0E.toInt(),
+    arrowColor: Int = 0xFFB9B9C0.toInt(),
+    private val onDir: (Int) -> Unit
+) : View(context) {
     private val d = resources.displayMetrics.density
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF4E4D54.toInt() }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF66656D.toInt()
+        color = edgeColor
         style = Paint.Style.STROKE
         strokeWidth = d
     }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF0C0C0E.toInt()
+        color = lineColor
         style = Paint.Style.STROKE
         strokeWidth = 2.5f * d
     }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0C0C0E.toInt() }
-    private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB9B9C0.toInt() }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lineColor }
+    private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = arrowColor }
     private val rect = RectF()
     private val path = Path()
 
@@ -101,6 +108,48 @@ class DPadView(context: Context, private val onDir: (Int) -> Unit) : View(contex
             onDir(dir)
         }
         return true
+    }
+}
+
+/** Pasek nad wyświetlaczem w skórce Casio: nazwa modelu po lewej, ogniwo słoneczne po prawej. */
+class CasioHeaderView(context: Context) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFC9CCD2.toInt()
+        textSize = 13 * d
+        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+        letterSpacing = 0.06f
+    }
+    private val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF8D9097.toInt()
+        textSize = 9 * d
+        typeface = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+        letterSpacing = 0.08f
+    }
+    private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0D0E10.toInt() }
+    private val cell = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val gap = Paint().apply { color = 0xFF0D0E10.toInt(); strokeWidth = 1.5f * d }
+    private val rect = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        canvas.drawText("KALKULATOR fx-991PL", 10 * d, h * 0.52f, label)
+        canvas.drawText("NATURAL-V.P.A.M.   CLASSWIZ STYLE", 10 * d, h * 0.52f + 12 * d, sub)
+        // ogniwo słoneczne
+        val pw = w * 0.36f
+        val ph = h * 0.62f
+        rect.set(w - pw - 8 * d, (h - ph) / 2, w - 8 * d, (h + ph) / 2)
+        canvas.drawRoundRect(rect, 3 * d, 3 * d, frame)
+        rect.inset(2.5f * d, 2.5f * d)
+        cell.shader = android.graphics.LinearGradient(
+            0f, rect.top, 0f, rect.bottom, 0xFF4A3A33.toInt(), 0xFF22191A.toInt(), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(rect, cell)
+        for (i in 1..3) {
+            val x = rect.left + rect.width() * i / 4
+            canvas.drawLine(x, rect.top, x, rect.bottom, gap)
+        }
     }
 }
 
@@ -168,16 +217,41 @@ class MainActivity : Activity() {
     private lateinit var fnStyle: Style
     private lateinit var numStyle: Style
     private lateinit var pillStyle: Style
-    private val orangeStyle = Style(0xFFF0A068.toInt(), 0xFFE08850.toInt(), 0xFFF5B98C.toInt(), 16, Color.BLACK, 22f, 110f)
-    private val shiftStyle = Style(0xFFFFD04A.toInt(), 0xFFF5B81F.toInt(), 0xFFFFE08A.toInt(), 14, Color.BLACK, 15f, 95f)
-    private val alphaStyle = Style(0xFF8B7BD6.toInt(), 0xFF6D5DBB.toInt(), 0xFFA596E6.toInt(), 14, Color.WHITE, 15f, 95f)
-    private val themeNames = arrayOf<CharSequence>("Ciemna", "Jasna", "Granatowa")
+    private lateinit var orangeStyle: Style
+    private lateinit var shiftStyle: Style
+    private lateinit var alphaStyle: Style
+    // wyświetlacz
+    private var cLcd = 0
+    private var cLcd2 = 0
+    private var cLcdText = 0
+    private var cLcdDim = 0
+    private var cLcdErr = 0
+    private val casio get() = theme == 3
+    private val themeNames = arrayOf<CharSequence>("Ciemna", "Jasna", "Granatowa", "Casio (klasyczna)")
 
     private fun col(v: Long): Int = v.toInt()
 
     private fun applyTheme(i: Int) {
-        theme = i.coerceIn(0, 2)
+        theme = i.coerceIn(0, 3)
+        orangeStyle = Style(col(0xFFF0A068), col(0xFFE08850), col(0xFFF5B98C), 16, Color.BLACK, 22f, 110f)
+        shiftStyle = Style(col(0xFFFFD04A), col(0xFFF5B81F), col(0xFFFFE08A), 14, Color.BLACK, 15f, 95f)
+        alphaStyle = Style(col(0xFF8B7BD6), col(0xFF6D5DBB), col(0xFFA596E6), 14, Color.WHITE, 15f, 95f)
+        cLcd = col(0xFFD3E3E3); cLcd2 = cLcd
+        cLcdText = col(0xFF1B2A2A); cLcdErr = col(0xFFB00020)
         when (theme) {
+            3 -> {
+                // jak fizyczny Casio: grafitowa obudowa, jasnoszare cyfry, czarne klawisze funkcji, pomarańczowe DEL/AC
+                cBg = col(0xFF2A2C31); cDot = col(0xFF31343A); cText = col(0xFFF2F2F4)
+                cShift = col(0xFFF2B53A); cAlpha = col(0xFFFF5A5F); cDim = col(0xFF4A4D55)
+                fnStyle = Style(col(0xFF34363C), col(0xFF16171A), col(0xFF050506), 9, col(0xFFF4F4F6), 14f, 95f)
+                numStyle = Style(col(0xFFF1F1F3), col(0xFFC4C6CC), col(0xFF7E8188), 11, col(0xFF141518), 26f, 110f)
+                pillStyle = Style(col(0xFF34363C), col(0xFF16171A), col(0xFF050506), 22, col(0xFFDADBE0), 12f, 1f)
+                orangeStyle = Style(col(0xFFF08A3C), col(0xFFC8621C), col(0xFF7A3A0E), 11, Color.WHITE, 21f, 110f)
+                shiftStyle = Style(col(0xFF34363C), col(0xFF16171A), col(0xFF050506), 22, col(0xFFF2B53A), 13f, 95f)
+                alphaStyle = Style(col(0xFF34363C), col(0xFF16171A), col(0xFF050506), 22, col(0xFFFF5A5F), 13f, 95f)
+                cLcd = col(0xFFCBD6BF); cLcd2 = col(0xFFB3BFA6)
+                cLcdText = col(0xFF1C2318); cLcdErr = col(0xFF7A1010)
+            }
             1 -> {
                 cBg = col(0xFFE9EAEE); cDot = col(0xFFD3D5DC); cText = col(0xFF1B1C20)
                 cShift = col(0xFFA86F00); cAlpha = col(0xFF5B45C9); cDim = col(0xFFC3C5CD)
@@ -200,8 +274,10 @@ class MainActivity : Activity() {
                 pillStyle = Style(col(0xFF2A2B30), col(0xFF1E1F23), col(0xFF4A4B52), 22, cText, 13f, 1f)
             }
         }
+        cLcdDim = Color.argb(60, Color.red(cLcdText), Color.green(cLcdText), Color.blue(cLcdText))
         cPanel = when (theme) {
             1 -> col(0xFFFFFFFF)
+            3 -> col(0xFF23252A)
             2 -> col(0xFF14233A)
             else -> col(0xFF1E1F24)
         }
@@ -232,6 +308,22 @@ class MainActivity : Activity() {
     }
 
     private fun dottedBg(): Drawable {
+        if (casio) {
+            val w = dp(64)
+            val h = dp(4)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            c.drawColor(cBg)
+            val p = Paint()
+            val rnd = java.util.Random(7)
+            for (y in 0 until h) {
+                p.color = if (rnd.nextBoolean()) 0x0BFFFFFF else 0x0A000000
+                c.drawRect(0f, y.toFloat(), w.toFloat(), y + 1f, p)
+            }
+            val bd = BitmapDrawable(resources, bmp)
+            bd.setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            return bd
+        }
         val n = dp(6)
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -498,6 +590,19 @@ class MainActivity : Activity() {
         ins(Formatter.format(num), "(" + num.toString() + ")")
     }
 
+    private fun onDpad(dir: Int) {
+        message = null
+        isError = false
+        pending = 0
+        when (dir) {
+            0 -> moveCursor(-1)
+            1 -> moveCursor(1)
+            2 -> histMove(-1)
+            else -> histMove(1)
+        }
+        refresh()
+    }
+
     private fun cycleAngle() {
         angle = AngleMode.values()[(angle.ordinal + 1) % AngleMode.values().size]
     }
@@ -634,7 +739,11 @@ class MainActivity : Activity() {
             fnDisp[i] = prefs.getString("fn" + i + "d", "") ?: ""
             fnCode[i] = prefs.getString("fn" + i + "c", "") ?: ""
         }
-        applyTheme(prefs.getInt("theme", 0))
+        if (!prefs.getBoolean("casioSkinOffered", false)) {
+            // nowa skórka Casio włączana raz, potem można zmienić w ≡ → Skórka
+            prefs.edit().putBoolean("casioSkinOffered", true).putInt("theme", 3).apply()
+        }
+        applyTheme(prefs.getInt("theme", 3))
         buildUi()
         if (savedInstanceState == null) handleShared(intent)
         Updater.check(this, false) { note(it); refresh() }
@@ -662,29 +771,37 @@ class MainActivity : Activity() {
         root.background = dottedBg()
         root.setPadding(dp(6), dp(6), dp(6), dp(6))
 
-        // linia wskaźników
+        // linia wskaźników (w skórce Casio - na samym wyświetlaczu LCD)
         statusView = TextView(this)
         statusView.typeface = Typeface.MONOSPACE
-        statusView.textSize = 13f
+        statusView.textSize = if (casio) 11f else 13f
         statusView.maxLines = 1
-        statusView.setPadding(dp(8), dp(2), dp(8), dp(4))
-        root.addView(statusView)
+        statusView.setPadding(if (casio) 0 else dp(8), dp(2), dp(8), dp(4))
+        if (casio) {
+            val header = CasioHeaderView(this)
+            header.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42))
+            root.addView(header)
+        } else {
+            root.addView(statusView)
+        }
 
         // wyświetlacz
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
-        val panelBg = GradientDrawable()
-        panelBg.setColor(0xFFD3E3E3.toInt())
-        panelBg.cornerRadius = dp(14).toFloat()
+        val panelBg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(cLcd, cLcd2))
+        panelBg.cornerRadius = dp(if (casio) 4 else 14).toFloat()
+        if (casio) panelBg.setStroke(dp(2), col(0xFF7D8774))
         panel.background = panelBg
-        panel.setPadding(dp(14), dp(10), dp(14), dp(8))
+        panel.setPadding(dp(12), dp(if (casio) 4 else 10), dp(12), dp(8))
         val panelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 400f)
         panelLp.setMargins(dp(3), 0, dp(3), dp(8))
         panel.layoutParams = panelLp
+        if (casio) panel.addView(statusView)
 
         exprView = MathView(this, alignEnd = false, bold = false)
         exprView.textSizeSp = 25f
-        exprView.color = 0xFF1B2A2A.toInt()
+        exprView.color = cLcdText
+        if (casio) exprView.caretColor = cLcdText
         exprView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         exprView.onTapCaret = { i ->
             leaveResultMode()
@@ -696,12 +813,29 @@ class MainActivity : Activity() {
         resultView = MathView(this, alignEnd = true, bold = true)
         resultView.textSizeSp = 34f
         resultView.minScale = 0.35f
-        resultView.color = 0xFF0F1F1F.toInt()
+        resultView.color = cLcdText
         resultView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72))
 
         panel.addView(exprView)
         panel.addView(resultView)
-        root.addView(panel)
+        if (casio) {
+            // czarna ramka (bezel) wokół LCD jak w prawdziwym kalkulatorze
+            val bezel = FrameLayout(this)
+            val bezelBg = GradientDrawable()
+            bezelBg.setColor(col(0xFF0E0F11))
+            bezelBg.cornerRadius = dp(12).toFloat()
+            bezelBg.setStroke(dp(1), col(0xFF45484F))
+            bezel.background = bezelBg
+            bezel.setPadding(dp(10), dp(10), dp(10), dp(10))
+            val bezelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 400f)
+            bezelLp.setMargins(dp(3), 0, dp(3), dp(10))
+            bezel.layoutParams = bezelLp
+            panel.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            bezel.addView(panel)
+            root.addView(bezel)
+        } else {
+            root.addView(panel)
+        }
 
         // pasek pigułek
         val spacer = View(this)
@@ -736,18 +870,9 @@ class MainActivity : Activity() {
                 ) { ins("∫(", "int(") }
             )
         )
-        val dpad = DPadView(this) { dir ->
-            message = null
-            isError = false
-            pending = 0
-            when (dir) {
-                0 -> moveCursor(-1)
-                1 -> moveCursor(1)
-                2 -> histMove(-1)
-                else -> histMove(1)
-            }
-            refresh()
-        }
+        val dpad = if (casio) DPadView(
+            this, col(0xFFA9ACB3), col(0xFFD5D7DC), col(0xFF6E7178), col(0xFF26282C)
+        ) { dir -> onDpad(dir) } else DPadView(this) { dir -> onDpad(dir) }
         val dpadLp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2.2f)
         dpadLp.setMargins(dp(5), dp(2), dp(5), dp(6))
         dpad.layoutParams = dpadLp
@@ -1394,10 +1519,10 @@ class MainActivity : Activity() {
 
         val res = lastResult
         if (isError && message != null) {
-            resultView.color = 0xFFB00020.toInt()
+            resultView.color = cLcdErr
             resultView.showText(message ?: "")
         } else {
-            resultView.color = 0xFF0F1F1F.toInt()
+            resultView.color = cLcdText
             val text = when {
                 res == null -> ""
                 engMode -> Formatter.eng(res)
@@ -1411,7 +1536,9 @@ class MainActivity : Activity() {
         fun flag(text: String, on: Boolean) {
             val start = st.length
             st.append(text)
-            st.setSpan(ForegroundColorSpan(if (on) cText else cDim), start, st.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val onC = if (casio) cLcdText else cText
+            val offC = if (casio) cLcdDim else cDim
+            st.setSpan(ForegroundColorSpan(if (on) onC else offC), start, st.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             st.append("  ")
         }
         flag("S", shift)
@@ -1427,7 +1554,7 @@ class MainActivity : Activity() {
         if (msg != null && !isError) {
             val start = st.length
             st.append(msg)
-            st.setSpan(ForegroundColorSpan(cShift), start, st.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            st.setSpan(ForegroundColorSpan(if (casio) cLcdText else cShift), start, st.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         statusView.text = st
 
