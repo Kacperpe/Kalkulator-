@@ -774,12 +774,12 @@ class MainActivity : Activity() {
         // linia wskaźników (w skórce Casio - na samym wyświetlaczu LCD)
         statusView = TextView(this)
         statusView.typeface = Typeface.MONOSPACE
-        statusView.textSize = if (casio) 11f else 13f
+        statusView.textSize = if (casio) 10f else 13f
         statusView.maxLines = 1
-        statusView.setPadding(if (casio) 0 else dp(8), dp(2), dp(8), dp(4))
+        statusView.setPadding(if (casio) 0 else dp(8), if (casio) 0 else dp(2), dp(8), if (casio) 0 else dp(4))
         if (casio) {
             val header = CasioHeaderView(this)
-            header.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42))
+            header.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34))
             root.addView(header)
         } else {
             root.addView(statusView)
@@ -792,7 +792,7 @@ class MainActivity : Activity() {
         panelBg.cornerRadius = dp(if (casio) 4 else 14).toFloat()
         if (casio) panelBg.setStroke(dp(2), col(0xFF7D8774))
         panel.background = panelBg
-        panel.setPadding(dp(12), dp(if (casio) 4 else 10), dp(12), dp(8))
+        panel.setPadding(dp(if (casio) 8 else 12), dp(if (casio) 2 else 10), dp(if (casio) 8 else 12), dp(if (casio) 4 else 8))
         val panelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 400f)
         panelLp.setMargins(dp(3), 0, dp(3), dp(8))
         panel.layoutParams = panelLp
@@ -826,9 +826,9 @@ class MainActivity : Activity() {
             bezelBg.cornerRadius = dp(12).toFloat()
             bezelBg.setStroke(dp(1), col(0xFF45484F))
             bezel.background = bezelBg
-            bezel.setPadding(dp(10), dp(10), dp(10), dp(10))
-            val bezelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 400f)
-            bezelLp.setMargins(dp(3), 0, dp(3), dp(10))
+            bezel.setPadding(dp(6), dp(6), dp(6), dp(6))
+            val bezelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 460f)
+            bezelLp.setMargins(dp(3), 0, dp(3), dp(6))
             bezel.layoutParams = bezelLp
             panel.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             bezel.addView(panel)

@@ -133,8 +133,9 @@ class MathView(context: Context, private val alignEnd: Boolean, bold: Boolean) :
         val availW = max(1f, width - 2 * padX)
         val availH = max(1f, height.toFloat() - 2 * d)
         val h = r.asc + r.desc
-        // zmniejszamy tylko gdy wzór jest za wysoki (piętrowe ułamki), nigdy z powodu długości
-        scale = max(min(1f, availH / max(1f, h)), minScale)
+        // zmniejszamy tylko gdy wzór jest za wysoki (piętrowe ułamki), nigdy z powodu długości;
+        // wzór zawsze mieści się w pionie w całości (lepiej mniejszy niż ucięty u dołu)
+        scale = min(1f, availH / max(1f, h))
         val sw = r.w * scale
         val sh = h * scale
         contentW = sw
