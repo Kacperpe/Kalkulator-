@@ -1,0 +1,1 @@
+-rw-r--r-- 1 runner runner 30935898 Dec  2 14:29 Kalkulator.apk
